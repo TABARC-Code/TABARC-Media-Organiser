@@ -14,6 +14,7 @@ from tabarc_media.inspection.inventory import (
     probe_video,
     walk_root,
 )
+from tests.conftest import native
 
 INV = default_inventory()
 
@@ -45,9 +46,9 @@ def test_media_kind_mapping():
 def test_finds_media_and_sidecars_only(library):
     found = {(r.rel_path, r.media_kind) for r in _records(library)}
     assert found == {
-        ("Movies/Arrival (2016)/Arrival (2016).mkv", "video"),
-        ("Movies/Arrival (2016)/movie.nfo", "sidecar"),
-        ("Books/Author/Title.epub", "book"),
+        (native("Movies/Arrival (2016)/Arrival (2016).mkv"), "video"),
+        (native("Movies/Arrival (2016)/movie.nfo"), "sidecar"),
+        (native("Books/Author/Title.epub"), "book"),
     }
 
 

@@ -2,9 +2,26 @@
 
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 
 import pytest
+
+
+def absolute(path: str) -> str:
+    """'/mnt/a' has no drive letter, so Windows doesn't count it as absolute."""
+    return f"C:{path}" if os.name == "nt" else path
+
+
+def native(rel_path: str) -> str:
+    """A relative path with this platform's separator, as the catalogue shows it."""
+    return rel_path.replace("/", os.sep)
+
+
+def toml_str(value: object) -> str:
+    # JSON string escapes are valid TOML. Raw backslashes in a Windows path aren't.
+    return json.dumps(str(value))
 
 
 def make_library(root: Path) -> None:
@@ -25,8 +42,8 @@ def make_library(root: Path) -> None:
 
 
 def write_config(path: Path, db: Path, roots: list[Path], extra: str = "") -> Path:
-    roots_toml = ", ".join(f'"{r}"' for r in roots)
-    path.write_text(f'[database]\npath = "{db}"\n[libraries]\nroots = [{roots_toml}]\n{extra}')
+    roots_toml = ", ".join(toml_str(r) for r in roots)
+    path.write_text(f'[database]\npath = {toml_str(db)}\n[libraries]\nroots = [{roots_toml}]\n{extra}')
     return path
 
 

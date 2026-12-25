@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -17,7 +18,7 @@ from tabarc_media.config.loader import (
     load_config,
     write_initial_config,
 )
-from tests.conftest import write_config
+from tests.conftest import absolute, write_config
 
 
 # ------------------------------------------------------------------ lock
@@ -107,10 +108,11 @@ def test_packaged_default_is_readable():
 def test_init_writes_a_loadable_config(tmp_path):
     target = tmp_path / "cfg" / "config.toml"
     # Database path in the packaged default uses ~, which is fine to load.
-    cfg = write_initial_config(target, ["/mnt/nas/Movies", "/mnt/nas/TV"])
+    roots = [absolute("/mnt/nas/Movies"), absolute("/mnt/nas/TV")]
+    cfg = write_initial_config(target, roots)
     assert target.is_file()
-    assert [str(r) for r in cfg.roots] == ["/mnt/nas/Movies", "/mnt/nas/TV"]
-    assert [str(r) for r in load_config(target).roots] == ["/mnt/nas/Movies", "/mnt/nas/TV"]
+    assert [r.as_posix() for r in cfg.roots] == roots
+    assert [r.as_posix() for r in load_config(target).roots] == roots
     assert not list(target.parent.glob("*.tmp"))
 
 
@@ -127,7 +129,11 @@ def test_init_never_overwrites(tmp_path):
     assert target.read_text() == "# mine\n"
 
 
-@pytest.mark.parametrize("roots", [["relative/path"], ["/mnt/a", "/mnt/a"], ["/mnt/a", "/mnt/a/b"]])
+@pytest.mark.parametrize("roots", [
+    ["relative/path"],
+    [absolute("/mnt/a"), absolute("/mnt/a")],
+    [absolute("/mnt/a"), absolute("/mnt/a/b")],
+])
 def test_init_bad_roots_leave_nothing_behind(tmp_path, roots):
     target = tmp_path / "config.toml"
     with pytest.raises(ConfigError):
@@ -136,16 +142,17 @@ def test_init_bad_roots_leave_nothing_behind(tmp_path, roots):
 
 
 def test_init_handles_awkward_paths(tmp_path):
-    odd = '/mnt/My "Films" \\ new'
+    odd = str(Path(absolute('/mnt/My "Films" \\ new')))
     cfg = write_initial_config(tmp_path / "c.toml", [odd])
     assert str(cfg.roots[0]) == odd
 
 
 def test_init_command(tmp_path, capsys):
     target = tmp_path / "config.toml"
-    assert main(["--config", str(target), "init", "--roots", "/mnt/nas/Movies"]) == EXIT_OK
+    root = absolute("/mnt/nas/Movies")
+    assert main(["--config", str(target), "init", "--roots", root]) == EXIT_OK
     out = capsys.readouterr().out
-    assert "Wrote" in out and "/mnt/nas/Movies" in out
+    assert "Wrote" in out and str(Path(root)) in out
     assert main(["--config", str(target), "init"]) == EXIT_CONFIG   # second time: refused
     assert "not overwriting" in capsys.readouterr().err
 

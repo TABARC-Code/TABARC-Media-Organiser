@@ -1,10 +1,14 @@
+import os
 import sys
 import types
 import warnings
+from pathlib import Path
 
 import pytest
 
 from tabarc_media.catalogue import db
+
+posix_paths = pytest.mark.skipif(os.name == "nt", reason="mount tables hold POSIX paths")
 
 
 def test_no_lock_backend_refuses_to_scan(monkeypatch, tmp_path):
@@ -39,6 +43,7 @@ def test_locked_by_another_process_is_reported(monkeypatch, tmp_path):
             pass
 
 
+@posix_paths
 def test_macos_mount_table_parsed_by_longest_prefix(tmp_path):
     share = tmp_path / "share"
     films = share / "Films"
@@ -54,6 +59,7 @@ def test_macos_mount_table_parsed_by_longest_prefix(tmp_path):
     assert db._fs_type_from_macos_mount(tmp_path / "elsewhere", table) == "apfs"
 
 
+@posix_paths
 def test_linux_mount_table_longest_prefix(tmp_path):
     nas = tmp_path / "nas"
     (nas / "Films").mkdir(parents=True)
@@ -90,7 +96,7 @@ def test_config_path_can_be_set_from_environment(monkeypatch):
     monkeypatch.setenv("TABARC_CONFIG", "/config/config.toml")
     importlib.reload(cli)
     try:
-        assert str(cli.DEFAULT_CONFIG) == "/config/config.toml"
+        assert cli.DEFAULT_CONFIG == Path("/config/config.toml")
     finally:
         monkeypatch.delenv("TABARC_CONFIG")
         importlib.reload(cli)

@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import os
+import sys
 
 import pytest
 
 import tabarc_media.catalogue.db as db
 from tabarc_media.catalogue.db import CatalogueError, connect, filesystem_type
+
+posix_paths = pytest.mark.skipif(os.name == "nt", reason="mount tables hold POSIX paths")
 
 
 def test_connect_creates_schema(tmp_path):
@@ -41,11 +45,13 @@ def test_network_filesystem_refused(tmp_path, monkeypatch):
     assert not (tmp_path / "x.sqlite3").exists()
 
 
-def test_filesystem_type_picks_longest_mount(tmp_path):
+@posix_paths
+def test_filesystem_type_picks_longest_mount(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")   # /proc/mounts is only read there
     mounts = tmp_path / "mounts"
     nas = tmp_path / "nas share"
     nas.mkdir()
-    escaped = str(nas).replace(" ", "\\040")
+    escaped = str(nas.resolve()).replace(" ", "\\040")
     mounts.write_text(
         "rootfs / ext4 rw 0 0\n"
         f"//nas/media {escaped} cifs rw 0 0\n"
@@ -54,5 +60,6 @@ def test_filesystem_type_picks_longest_mount(tmp_path):
     assert filesystem_type(tmp_path / "elsewhere" / "c.sqlite3", mounts_file=mounts) == "ext4"
 
 
-def test_filesystem_type_unknown_without_mount_table(tmp_path):
+def test_filesystem_type_unknown_without_mount_table(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
     assert filesystem_type(tmp_path, mounts_file=tmp_path / "nope") is None

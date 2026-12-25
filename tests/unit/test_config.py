@@ -8,6 +8,7 @@ import pytest
 from tabarc_media.config.loader import (
     ConfigError, default_inventory, default_providers, load_config,
 )
+from tests.conftest import absolute, toml_str
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -19,7 +20,7 @@ def _cfg(tmp_path: Path, body: str) -> Path:
 
 
 def _db(tmp_path: Path) -> str:
-    return f'[database]\npath = "{tmp_path / "local" / "c.sqlite3"}"\n'
+    return f'[database]\npath = {toml_str(tmp_path / "local" / "c.sqlite3")}\n'
 
 
 def test_default_toml_matches_loader_defaults():
@@ -55,19 +56,21 @@ def test_roots_as_string_rejected(tmp_path):
 
 
 def test_duplicate_roots_rejected(tmp_path):
-    body = _db(tmp_path) + '[libraries]\nroots = ["/mnt/a", "/mnt/a/"]\n'
+    body = _db(tmp_path) + f'[libraries]\nroots = ["{absolute("/mnt/a")}", "{absolute("/mnt/a/")}"]\n'
     with pytest.raises(ConfigError, match="twice"):
         load_config(_cfg(tmp_path, body))
 
 
 def test_nested_roots_rejected(tmp_path):
-    body = _db(tmp_path) + '[libraries]\nroots = ["/mnt/media", "/mnt/media/TV"]\n'
+    body = _db(tmp_path) + (
+        f'[libraries]\nroots = ["{absolute("/mnt/media")}", "{absolute("/mnt/media/TV")}"]\n')
     with pytest.raises(ConfigError, match="overlap"):
         load_config(_cfg(tmp_path, body))
 
 
 def test_database_inside_root_rejected(tmp_path):
-    body = '[database]\npath = "/mnt/media/cat.sqlite3"\n[libraries]\nroots = ["/mnt/media"]\n'
+    media = absolute("/mnt/media")
+    body = f'[database]\npath = "{media}/cat.sqlite3"\n[libraries]\nroots = ["{media}"]\n'
     with pytest.raises(ConfigError, match="inside library root"):
         load_config(_cfg(tmp_path, body))
 

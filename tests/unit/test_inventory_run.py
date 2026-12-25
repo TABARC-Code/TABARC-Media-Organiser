@@ -11,7 +11,7 @@ import tabarc_media.inspection.runner as runner
 from tabarc_media.catalogue.db import connect
 from tabarc_media.cli.main import EXIT_INTERRUPTED, EXIT_ISSUES, EXIT_OK, main
 from tabarc_media.config.loader import load_config
-from tests.conftest import write_config
+from tests.conftest import native, write_config
 
 
 class FakeProbe:
@@ -55,9 +55,9 @@ def test_end_to_end(setup, monkeypatch):
     assert _run(cfg_path, monkeypatch) == EXIT_OK
     rows = _q(db_path, "SELECT rel_path, media_kind, present FROM media_files ORDER BY rel_path")
     assert rows == [
-        ("Books/Author/Title.epub", "book", 1),
-        ("Movies/Arrival (2016)/Arrival (2016).mkv", "video", 1),
-        ("Movies/Arrival (2016)/movie.nfo", "sidecar", 1),
+        (native("Books/Author/Title.epub"), "book", 1),
+        (native("Movies/Arrival (2016)/Arrival (2016).mkv"), "video", 1),
+        (native("Movies/Arrival (2016)/movie.nfo"), "sidecar", 1),
     ]
     assert _q(db_path, "SELECT status, files_seen, files_new FROM scan_jobs") == [
         ("complete", 3, 3)
@@ -140,7 +140,7 @@ def test_removed_file_marked_missing_not_deleted(setup, monkeypatch):
     # Removing a fixture file in tmp_path, not real media.
     (library / "Books" / "Author" / "Title.epub").unlink()
     assert _run(cfg_path, monkeypatch) == EXIT_OK
-    assert _q(db_path, "SELECT present FROM media_files WHERE rel_path LIKE 'Books/%'") == [(0,)]
+    assert _q(db_path, "SELECT present FROM media_files WHERE rel_path LIKE 'Books%'") == [(0,)]
     assert _q(db_path, "SELECT COUNT(*) FROM media_files") == [(3,)]
 
 
@@ -153,7 +153,7 @@ def test_returning_file_marked_present_again(setup, monkeypatch):
     _run(cfg_path, monkeypatch)
     book.write_bytes(data)
     _run(cfg_path, monkeypatch)
-    assert _q(db_path, "SELECT present FROM media_files WHERE rel_path LIKE 'Books/%'") == [(1,)]
+    assert _q(db_path, "SELECT present FROM media_files WHERE rel_path LIKE 'Books%'") == [(1,)]
 
 
 def test_unmounted_share_does_not_mark_everything_missing(setup, monkeypatch):
@@ -182,7 +182,7 @@ def test_unreadable_folder_blocks_missing_check(setup, monkeypatch):
     monkeypatch.setattr(os, "scandir", fake_scandir)
     assert _run(cfg_path, monkeypatch) == EXIT_ISSUES
     # The book wasn't seen, but must not be marked missing.
-    assert _q(db_path, "SELECT present FROM media_files WHERE rel_path LIKE 'Books/%'") == [(1,)]
+    assert _q(db_path, "SELECT present FROM media_files WHERE rel_path LIKE 'Books%'") == [(1,)]
 
 
 def test_interrupt_is_recorded(setup, monkeypatch):
